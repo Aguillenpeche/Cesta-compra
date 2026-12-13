@@ -5,6 +5,21 @@ import vm from 'node:vm';
 
 const base = new URL('../dist/', import.meta.url);
 const built = existsSync(new URL('sw.js', base));
+test('En iPhone la cabecera es opaca y respeta el espacio de la barra de estado', { skip: !built }, () => {
+  const html = readFileSync(new URL('index.html', base), 'utf8');
+  const css = readFileSync(new URL('style.css', base), 'utf8');
+  const meta = html.match(/<meta\b[^>]*name="apple-mobile-web-app-status-bar-style"[^>]*>/gi) || [];
+  assert.equal(meta.length, 1);
+  assert.match(meta[0], /content="default"/);
+  assert.match(html, /viewport-fit=cover/);
+  const header = [...css.matchAll(/(?:^|\n)\s*\.site\s*\{([^}]*)\}/g)].map((m) => m[1]).join(' ');
+  assert.match(header, /background-color:\s*var\(--paper\)/);
+  assert.match(header, /position:\s*fixed/);
+  assert.match(header, /padding-top:\s*var\(--header-inset\)/);
+  assert.doesNotMatch(header, /(?:filter|mask-image|opacity)\s*:/);
+  assert.match(css, /padding-top:\s*var\(--header-height\)/);
+});
+
 test(
   'Los iconos de instalación y la ruta de inicio son válidos en un subdirectorio',
   { skip: !built },

@@ -154,7 +154,7 @@ small {
   margin-inline: auto;
 }
 .site {
-  background: var(--paper);
+  background-color: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .top,
@@ -1195,9 +1195,10 @@ pre {
   :root {
     --pad: 18px;
     --r: 18px;
+    --top-height: 66px;
   }
   .top {
-    height: 66px;
+    height: var(--top-height);
   }
   .brand {
     font-size: 1.39rem;
@@ -1597,7 +1598,33 @@ pre {
   font-size: 0.92rem;
 }
 @media (display-mode: standalone) {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --header-inset: var(--safe-top);
+  }
   .site {
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--header-inset);
+  }
+}
+/* En iPhone, la barra del sistema puede cubrir parte de los iconos que
+   ya estaban instalados. Si iOS reserva esa franja, el extra vale cero. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) and (max-width: 520px) {
+    :root {
+      --header-inset: calc(var(--safe-top) + min(36px, var(--safe-top)));
+      --header-height: calc(var(--header-inset) + var(--top-height) + 1px);
+      scroll-padding-top: var(--header-height);
+    }
+    body {
+      padding-top: var(--header-height);
+    }
+    .site {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 4;
+    }
+    dialog {
+      max-height: min(94dvh, calc(100dvh - var(--header-inset) - 8px));
+    }
   }
 }
