@@ -79,6 +79,9 @@ test(
     for (const resource of [
       '',
       'app.js',
+      'nombres.js',
+      'recorte.js',
+      'scanner.js',
       'style.css',
       'lector/tesseract-core-lstm.wasm.js',
       'lector/spa.traineddata',

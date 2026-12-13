@@ -1,6 +1,6 @@
 # Cesta Clara
 
-[**Abrir la aplicación en el móvil**](https://cesta-clara.gracefulbookmark2.chatgpt.site)
+[**Abrir la aplicación en el móvil**](https://aguillenpeche.github.io/Cesta-compra/)
 
 Aplicación web progresiva (PWA) en español para organizar la compra por supermercado y comparar los precios de las etiquetas. Funciona con euros. La primera pantalla muestra datos ficticios que se ocultan al guardar el primer producto.
 
@@ -11,7 +11,19 @@ Aplicación web progresiva (PWA) en español para organizar la compra por superm
 3. En **Mi lista**, toca el producto y elige **Escanear precio** o **Anotar precio** para registrar otra tienda. La app actualiza la lista y los subtotales.
 4. Ajusta la cantidad con los controles de la ficha. Marca los productos que ya llevas en la cesta. Al quitar comprados, los precios siguen en el catálogo.
 
-Para ensayar la cámara, abre la [etiqueta de prueba](tests/etiqueta.png) en otra pantalla. Debe leerse «Pan integral», 750 g y 2,25 € por paquete. Los 3,00 €/kg son el precio por unidad de medida.
+### Corregir una lectura
+
+La app usa el tamaño y la posición de las palabras para identificar el producto. Si la marca Hacendado aparece en la etiqueta, puedes incorporarla al nombre pulsando **Añadir Hacendado**. Si solo se lee la marca, el nombre se deja en blanco.
+
+- En **Otras lecturas** puedes elegir entre los nombres detectados cuando hay varias opciones.
+- Pulsa **Señalar el nombre** para volver a leer una zona de la misma foto. Ajusta las esquinas del recuadro y pulsa **Leer selección**. Se conservan el precio, el formato y la tienda. También puedes escribir el nombre en la ficha.
+- Si ya guardaste ese producto, selecciónalo en **Producto guardado** para añadir otro precio sin crear un artículo nuevo. Para corregir un nombre guardado, abre la ficha y pulsa **Editar producto**.
+
+Para probar el escáner, abre una de estas etiquetas simuladas en otra pantalla.
+
+- [Leche desnatada](tests/leche-desnatada.png) debe mostrar «Leche desnatada» y dejar la marca como opción.
+- [Atún claro en aceite de oliva](tests/atun.png) pone el nombre en dos líneas y el peso escurrido debajo del precio.
+- [Pan integral](tests/etiqueta.png) indica 750 g y 2,25 € por paquete. Los 3,00 €/kg son el precio por unidad de medida.
 
 ## Instalar y preparar sin cobertura
 
@@ -48,7 +60,7 @@ Abre [localhost](http://localhost:8080/). Para instalar en el teléfono se neces
 
 - `web/` contiene los módulos de la aplicación, la interfaz y el service worker.
 - `scripts/prepare.mjs` copia dependencias locales e inserta las firmas de los recursos en la caché de la PWA.
-- `tests/` contiene las pruebas de comparación, una etiqueta sintética para el OCR y una simulación sin red.
+- `tests/` contiene las pruebas de comparación, etiquetas simuladas para el OCR y una simulación sin red.
 - `npm run pages` genera la versión estática en `docs/` para GitHub Pages. Si se usa ese alojamiento, selecciona la rama `main` y el directorio `/docs` en **Settings → Pages**. Después de editar el código, regenera ese directorio antes de publicar.
 
 Los componentes de terceros y sus licencias están recogidos en `licencias.txt` dentro de la versión compilada.

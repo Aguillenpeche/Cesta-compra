@@ -870,6 +870,118 @@ textarea {
   object-fit: contain;
   margin: auto;
 }
+#name-tools {
+  margin: -12px 0 -7px;
+}
+#name-feedback:empty {
+  display: none;
+}
+.name-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  justify-content: space-between;
+}
+.name-actions .link {
+  font-size: 0.875rem;
+  font-weight: 740;
+  min-height: 44px;
+}
+#name-choices {
+  margin: 0;
+}
+#name-choices summary {
+  font-size: 0.875rem;
+  padding: 7px 0 11px;
+}
+#name-choices .choices {
+  margin: 0 0 10px;
+}
+#name-choices button {
+  max-width: 100%;
+  min-height: 44px;
+}
+.crop-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 15px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  cursor: crosshair;
+  border-radius: 8px;
+  outline: 1px solid var(--line);
+}
+.crop-stage canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 47vh;
+  max-height: 47dvh;
+}
+.crop-frame {
+  position: absolute;
+  outline: 2px solid #fff;
+  box-shadow:
+    0 0 0 4px var(--green),
+    0 0 0 120vmax #081d1ca6;
+  cursor: move;
+}
+.crop-frame button {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  cursor: nwse-resize;
+}
+.crop-frame [data-handle='move'] {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  cursor: move;
+}
+.crop-frame [data-handle='move']:focus-visible {
+  outline: 2px dashed var(--green);
+  outline-offset: -3px;
+}
+.crop-frame button:not([data-handle='move'])::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: var(--green);
+  border: 3px solid white;
+  box-shadow: 0 1px 5px #071c1f75;
+  border-radius: 50%;
+}
+.crop-frame [data-handle='tl'] {
+  top: -20px;
+  left: -20px;
+}
+.crop-frame [data-handle='tr'] {
+  top: -20px;
+  right: -20px;
+  cursor: nesw-resize;
+}
+.crop-frame [data-handle='br'] {
+  bottom: -20px;
+  right: -20px;
+}
+.crop-frame [data-handle='bl'] {
+  bottom: -20px;
+  left: -20px;
+  cursor: nesw-resize;
+}
+.crop-panel .muted:empty {
+  display: none;
+}
+.crop-panel .primary:disabled {
+  opacity: 0.5;
+}
 progress {
   accent-color: var(--green);
   width: 100%;

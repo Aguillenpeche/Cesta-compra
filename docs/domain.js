@@ -1,15 +1,7 @@
+import { clean, fold, labelRows, separateBrand, identify } from './nombres.js';
+export { clean, fold };
+
 // Todos los importes del modelo se guardan en céntimos.
-export const fold = (s) =>
-  String(s || '')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-export const clean = (s) =>
-  String(s || '')
-    .trim()
-    .replace(/\s+/g, ' ');
 export const money = (n) =>
   new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n / 100);
 export const id = () => globalThis.crypto.randomUUID();
@@ -119,96 +111,123 @@ export function listPlan(state) {
 }
 const RXPACK =
   /(?<![\d.,])(?:\d+\s*[x×]\s*)?\d+(?:[,.]\d+)?\s*(?:kg|kilos?|grs?|g|gramos?|ml|cl|lt|litros?|l|uds?|u|unidades?)\b/i;
-const STOP =
-  /\b(pvp|tarjeta|club|socio|antes|ahora|mercadona|carrefour|lidl|oferta|descuento|precio|promocion|ahorras?|euros?|total|con iva|sin iva|supermercado|codigo de barras|valido|importe)\b/;
 const OFFER =
-  /\b(tarjeta|club|socio|antes|ahora|oferta|descuento|promocion|ahorro|segunda|llevate|2a|dto|[23]\s*x\s*[12])\b|%/;
-export function readLabel(text) {
-  const rows = String(text)
-    .split(/\r?\n/)
-    .map((s) => clean(s.replace(/[|]/g, ' ').replace(/[\u2019']/g, ',')))
-    .filter(Boolean);
+  /\b(tarjeta|club|socio|antes|ahora|oferta|descuento|promocion|ahorro|segunda|llevate|2a|dto|[23]\s*x\s*[12])\b/;
+const amount = /(?<![\d.,])(?:(\d{1,4})\s*[,\.·]\s*(\d{2})|(\d{1,4})\s+(\d{2})\s*€|(\d{1,4})\s*€)(?!\d)/g;
+const rateBefore =
+  /(?:\/\s*(?:kg|g|l|ml|uds?)|(?:kilo(?:gramo)?|kg|litro|precio por unidad|(?:por|cada|\/)\s*100\s*(?:g|ml))\s*(?:sale\s+)?a?)\s*[:=]?\s*$/i;
+
+function joinAmounts(rows) {
+  const result = [];
+  for (const row of rows) {
+    const prev = result.at(-1);
+    // Algunos carteles imprimen los céntimos en alto y el OCR los lee aparte.
+    if (
+      prev &&
+      /^\d{1,3}\s*[,€.]?$/.test(prev.raw) &&
+      /^\d{2}\s*€?(?:\s*\/.*)?$/.test(row.raw) &&
+      (prev.raw.endsWith('€') || /[,.]$/.test(prev.raw) || row.raw.includes('€'))
+    ) {
+      prev.raw =
+        prev.raw.match(/\d+/)[0] + ',' + row.raw.slice(0, 2) + ' €' + row.raw.slice(2).replace('€', '');
+    } else if (prev && /^(?:€\s*)?\/\s*(?:kg|l|ud|litro|100)/i.test(row.raw) && /\d\s*€?$/.test(prev.raw)) {
+      prev.raw += ' ' + row.raw.replace(/^€/, '');
+    } else result.push({ ...row });
+  }
+  return result;
+}
+export function readLabel(text, tsv) {
+  const rows = joinAmounts(labelRows(text, tsv));
   const prices = [],
-    names = [],
     rates = [];
   let pack = '',
     promo = false,
     perUnit = false;
-  rows.forEach((str, index) => {
-    // En etiquetas pequeñas el OCR puede leer la barra de €/kg como una ele.
-    str = str
+  rows.forEach((row, index) => {
+    const str = row.raw
+      .replace(/€\s*\/\s*\|/g, '€/l')
+      .replace(/[|]/g, ' ')
+      .replace(/(\d)[’'](?=\d)/g, '$1,')
       .replace(/€\s*[lIi1]\s*(?=kg\b|litro\b|l\b|uds?\b)/gi, '€/')
-      .replace(/([0-9])\s*€\s*([0-9]{2})(?!\d)/g, '$1,$2 €');
-    const line = fold(str);
-    if (OFFER.test(line) || str.includes('%')) promo = true;
+      .replace(/(\d)\s*€\s*(\d{2})(?![\d.,])/g, '$1,$2 €')
+      .replace(/\b[Oo](?=[,.]\d\d\b)/g, '0')
+      .replace(/(\d)([⁰¹²³⁴⁵⁶⁷⁸⁹]{2})/g, (_, n, d) => n + ',' + d.normalize('NFKC'))
+      .replace(/\b[Oo](?=\s+y\s*\d)/g, '0')
+      .replace(/\b[lI](?=\s+y\s*\d)/g, '1')
+      .replace(/(\d)\s+y\s*(\d)\s*(\d)(?=\s*€)/gi, '$1,$2$3')
+      .replace(/(\d)\s*mi\b/gi, '$1 ml')
+      .replace(/\b(BRIC?K|BRIC)\s*(?:I|1)\s*L\b/gi, '$1 1 L')
+      .replace(/(\d)g9\b/gi, '$1g');
+    if (OFFER.test(fold(str)) || /(?:[1-9]\d*|-\s*\d+)\s*%/.test(str.replace(/\b\d+[.,]\d+\s*%/g, '')))
+      promo = true;
     const matched = str.match(RXPACK);
-    if (
-      !pack &&
-      matched &&
-      !/(?:€\s*\/|\bpor\b|cada|kilo a|litro a|^\s*€)/i.test(str.slice(0, matched.index))
-    )
+    const packed =
+      !!matched &&
+      !/(?:€\s*\/|\/|\bpor\b|cada|kilo a|litro a|^\s*€|peso escurrido)/i.test(str.slice(0, matched.index));
+    if (!pack && packed)
       pack = clean(
         matched[0]
           .toLowerCase()
-          .replace(/(\d)([a-z])/i, '$1 $2')
+          .replace(/\s*[x×]\s*/i, ' x ')
+          .replace(/(\d)([a-wyz])/i, '$1 $2')
           .replace('.', ','),
       );
-    // Buscar el PVP sin confundirlo con las tarifas por kg, l o unidad.
-    const re =
-      /(?<![\d.,])(?:(\d{1,4})\s*[,\.·]\s*(\d{2})|(\d{1,4})\s*€\s*(\d\d)?|(\d{1,3})\s+(\d{2})\s*€)(?!\d)/g;
-    let m;
-    while ((m = re.exec(str))) {
+    row.afterPrice = prices.length > 0;
+    row.packed = packed;
+    row.title = str
+      .replace(RXPACK, ' ')
+      .replace(amount, ' ')
+      .replace(/(?:€|\/\s*(?:kg|l|ud)\b).*$/i, '');
+    for (const m of str.matchAll(amount)) {
       const after = str.slice(m.index + m[0].length);
       const before = str.slice(0, m.index);
-      const val = cents((m[1] || m[3] || m[5]) + '.' + (m[2] || m[4] || m[6] || '00'));
-      const measured = after.match(/^\s*(?:€|eur(?:os?)?)?\s*\/\s*(kg|l|ud)\b/i);
-      if (measured && val) rates.push({ cents: val, base: measured[1].toLowerCase() });
+      const val = cents((m[1] || m[3] || m[5]) + '.' + (m[2] || m[4] || '00'));
+      if (!val || /\d\s+y\s*[oOe. ]*$/i.test(before)) continue;
+      const measured = after.match(/^\s*(?:€|eur(?:os?)?)?\s*\/\s*(kg|l|litro|ud)\b/i);
+      if (measured) rates.push({ cents: val, base: measured[1].toLowerCase().replace('litro', 'l') });
       if (
         /^\s*(?:(?:€|eur(?:os?)?)\s*)?(?:\/|por\b|al\s+(?:kilo|litro)|el\s+(?:kilo|litro)|kg\b|g\b|l\b|ml\b|cl\b|uds?\b|%)/i.test(
           after,
         )
       )
         continue;
+      if (rateBefore.test(before) && !/\d\s*(?:kg|l)\s*$/i.test(before)) continue;
       if (
-        /(?:\/\s*(?:kg|g|l|ml|uds?)|(?:kilo|kg|litro|precio por unidad|100\s*(?:g|ml))\s*(?:sale\s+)?a?)\s*[:=]?\s*$/i.test(
-          before,
-        ) &&
-        !/\d\s*(?:kg|g|l|ml)\s*$/i.test(before)
+        index &&
+        !before.trim() &&
+        rateBefore.test(rows[index - 1].raw) &&
+        !/\d\s*(?:kg|l)\s*$/i.test(rows[index - 1].raw)
       )
         continue;
-      if (val && !prices.includes(val)) prices.push(val);
+      if (!prices.includes(val)) prices.push(val);
     }
-    const name = clean(
-      str
-        .replace(RXPACK, '')
-        .replace(re, ' ')
-        .replace(/(?:€|\/|\b(?:PVP|PRECIO|EUROS?|EUR|OFERTA|ANTES|AHORA|CON TARJETA)\b).*$/i, '')
-        .replace(/\b\d{5,}\b/g, '')
-        .replace(/^[\d\s*.,:;_-]+|[\s*.€,:;_-]+$/g, ''),
-    );
-    if (
-      (name.match(/\p{L}/gu) || []).length < 3 ||
-      STOP.test(fold(name)) ||
-      /\b(kg|kilo|gramos|litro|unidad|iva|peso neto)\b/.test(fold(name))
-    )
-      return;
-    names.push({ name, score: Math.min(name.length, 24) + (matched ? 14 : 0) - index * 2 });
   });
-  let name = names.sort((a, b) => b.score - a.score)[0]?.name || '';
-  if (name === name.toUpperCase()) name = name.slice(0, 1) + name.slice(1).toLowerCase();
+  const brand = separateBrand(rows);
+  const choices = identify(rows);
+  const name = choices[0]?.name || '';
   if (name && !pack && !prices.length && rates.length === 1) {
-    const rate = rates[0];
     perUnit = true;
-    pack = '1 ' + rate.base;
-    prices.push(rate.cents);
+    pack = '1 ' + rates[0].base;
+    prices.push(rates[0].cents);
   }
+  const unit = packInfo(pack);
+  const mismatch =
+    !!unit &&
+    prices.length === 1 &&
+    rates.some(
+      (rate) =>
+        rate.base === unit.base && Math.abs(rate.cents * unit.amount - prices[0]) > Math.max(1, unit.amount),
+    );
   return {
     perUnit,
-    name: name.slice(0, 90),
+    name,
+    brand,
+    choices,
+    mismatch,
     pack: pack.slice(0, 30),
     prices,
     promo,
-    price: prices.length === 1 && !promo ? prices[0] : null,
+    price: prices.length === 1 && !promo && !mismatch ? prices[0] : null,
   };
 }
 export const empty = () => ({ version: 1, items: [], shops: [], preferred: '', hideDemo: false });

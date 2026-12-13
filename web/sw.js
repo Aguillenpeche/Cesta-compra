@@ -7,6 +7,8 @@ const addr = (file) => new URL(file, root).href;
 const mainFiles = [
   'index.html',
   'app.js',
+  'nombres.js',
+  'recorte.js',
   'ui.js',
   'domain.js',
   'scanner.js',

@@ -18,7 +18,8 @@ import {
   demoState,
 } from './domain.js';
 import { esc, icon, button, circle, info, blank, options, market, food } from './ui.js';
-import { picture, scan, stopReading, exampleLabel } from './scanner.js';
+import { initialRegion, selectName } from './recorte.js';
+import { picture, scan, stopReading, exampleLabel, needsReview } from './scanner.js';
 
 const $ = (sel) => document.querySelector(sel);
 const main = $('#app'),
@@ -344,6 +345,69 @@ async function readPhoto(file, sample = false) {
     );
   }
 }
+// Ajustar el nombre nunca modifica el precio, el formato ni la tienda.
+function nameEditor(field, read) {
+  const panel = $('#name-tools'),
+    toggle = $('#toggle-brand'),
+    mark = $('#mark-name');
+  const area = initialRegion(photo, read.choices?.[0]?.box);
+  const alternatives = $('#name-choices');
+  let brand = read.brand;
+  let choices = (read.choices || []).map((c) => c.name);
+  const includesBrand = () => brand && fold(field.value).split(' ').includes(fold(brand));
+  function refresh() {
+    toggle.hidden = !brand || !fold(field.value);
+    toggle.textContent = includesBrand() ? 'Quitar ' + brand : 'Añadir ' + brand;
+    const other = choices.filter((n) => fold(n) !== fold(field.value)).slice(0, 3);
+    alternatives.hidden = !other.length;
+    alternatives.querySelector('.choices').innerHTML = other
+      .map((n) => button('select-name', n, '', 'button choice', n))
+      .join('');
+  }
+  function change(name) {
+    if (!name || field.readOnly) return;
+    const old = clean(field.value);
+    if (old && !choices.includes(old)) choices.unshift(old);
+    field.value = name;
+    refresh();
+    alternatives.open = false;
+    $('#name-feedback').textContent = 'Nombre elegido · ' + name;
+  }
+  toggle.onclick = () => {
+    if (!brand) return;
+    const next = includesBrand()
+      ? clean(field.value.replace(new RegExp('\\b' + brand + '\\b', 'i'), ''))
+      : clean(field.value + ' ' + brand);
+    if (next.length <= field.maxLength && next) change(next);
+  };
+  alternatives.onclick = (e) => {
+    const pick = e.target.closest('button[data-do="select-name"]');
+    if (pick) change(pick.dataset.id);
+  };
+  field.oninput = () => {
+    $('#name-feedback').textContent = '';
+    refresh();
+  };
+  const reread = async (image) => {
+    const token = ++job;
+    reading = true;
+    try {
+      const data = await scan(image, () => {}, true);
+      if (token === job) return data;
+    } finally {
+      if (token === job) reading = false;
+    }
+  };
+  mark.onclick = () =>
+    selectName(modal, photo, area, reread, cancelRead, (data) => {
+      brand ||= data.brand;
+      choices = [...new Set([...data.choices.map((c) => c.name), ...choices])];
+      change(data.name);
+      panel.scrollIntoView({ block: 'center' });
+    });
+  refresh();
+}
+
 function editForm(key = '', priceId = '', read = null, sample = false) {
   const item = lookup(key),
     price = item?.prices.find((p) => p.id === priceId);
@@ -355,11 +419,35 @@ function editForm(key = '', priceId = '', read = null, sample = false) {
       ? null
       : read?.price);
   const valPrice = inputPrice ? (inputPrice / 100).toFixed(2).replace('.', ',') : '';
-  const review = read?.error
-    ? info(read.error, 'warn')
-    : read
-      ? `${read.perUnit ? info('Solo se ha leído un precio por unidad de medida. Revisa la cantidad y el importe antes de guardarlos.', 'warn') : read.promo || read.prices.length > 1 ? info('Se han detectado varios importes o una promoción. Elige el precio del envase que te corresponde.', 'warn') : info(!read.price || !read.name ? 'Lectura parcial. Completa o corrige los datos antes de guardar.' : 'Revisa el nombre, el formato y el precio antes de guardar.')}
-    ${item ? `<p class="muted">Comprueba que corresponde a ${esc(productTitle(item))}. La etiqueta indica «${esc([read.name, read.pack].filter(Boolean).join(' ') || 'Sin identificar')}».</p>` : ''}`
+  let review = '';
+  if (read?.error) review = info(read.error, 'warn');
+  else if (read) {
+    if (read.mismatch)
+      review = info(
+        'El importe no cuadra con el formato y el precio por unidad de medida. Comprueba el precio del envase.',
+        'warn',
+      );
+    else if (read.perUnit)
+      review = info(
+        'Solo se ha leído un precio por unidad de medida. Revisa la cantidad y el importe antes de guardarlos.',
+        'warn',
+      );
+    else if (read.promo || read.prices.length > 1)
+      review = info(
+        'Se han detectado varios importes o una promoción. Elige el precio del envase que te corresponde.',
+        'warn',
+      );
+    else if (!read.price || !read.name)
+      review = info('Lectura parcial. Completa o corrige los datos antes de guardar.');
+    else review = info('Revisa el nombre, el formato y el precio antes de guardar.');
+    if (item)
+      review += `<p class="muted">Comprueba que corresponde a ${esc(productTitle(item))}. La etiqueta indica «${esc([read.name, read.brand, read.pack].filter(Boolean).join(' ') || 'Sin identificar')}».</p>`;
+  }
+  const helpName =
+    !read?.error && read && needsReview(read)
+      ? !read.name && read.brand
+        ? 'Solo se reconoce la marca ' + read.brand + '. Señala el nombre en la foto o escríbelo.'
+        : 'Comprueba el nombre. Puedes señalarlo en la foto o escribirlo.'
       : '';
   const allowPending = !read && !item;
   const selectedShop = price?.shop || state.preferred;
@@ -378,6 +466,18 @@ function editForm(key = '', priceId = '', read = null, sample = false) {
     <form id="offer">
     ${known.length ? `<label>Producto guardado<select id="choose"><option value="">Nuevo o detectado en la etiqueta</option>${known.map((it) => `<option value="${esc(it.id)}">${esc(productTitle(it))}</option>`).join('')}</select></label>` : ''}
     <label>Producto<input autocomplete="off" type="text" name="name" maxlength="90" value="${esc(item?.name || read?.name || '')}" placeholder="Ej. Leche entera" required ${item ? 'readonly' : ''}></label>
+    ${
+      photo && !item
+        ? `<div id="name-tools">
+      <small id="name-feedback" role="status">${esc(helpName)}</small>
+      <div class="name-actions">
+        <button id="mark-name" type="button" class="link">${icon('scan-text')}Señalar el nombre</button>
+        <button id="toggle-brand" type="button" class="link" hidden></button>
+      </div>
+      <details id="name-choices" hidden><summary>Otras lecturas</summary><div class="choices"></div></details>
+    </div>`
+        : ''
+    }
     <div class="pair"><label>Formato<input name="pack" autocomplete="off" value="${esc(item?.pack ?? read?.pack ?? '')}" maxlength="30" placeholder="Ej. 1 l o 500 g" ${item ? 'readonly' : ''}></label>
     <label>Precio del envase (€)<input name="price" type="text" inputmode="decimal" maxlength="10" value="${esc(valPrice)}" placeholder="0,00" ${allowPending ? '' : 'required'}></label></div>
     ${read?.prices?.length > 1 || read?.promo ? `<div class="choices">${read.prices.map((p) => button('select-price', money(p), '', 'button choice', p)).join('')}</div>` : ''}
@@ -408,11 +508,15 @@ function editForm(key = '', priceId = '', read = null, sample = false) {
       u = unitText({ pack: fields.pack.value }, val ? { cents: val } : null);
     $('#cost-unit').textContent = u ? 'Precio por unidad de medida · ' + u : '';
   }
+  if ($('#name-tools')) nameEditor(fields.name, read);
+  let draft;
   if ($('#choose'))
     $('#choose').onchange = () => {
       const pick = lookup($('#choose').value);
-      fields.name.value = pick?.name ?? read?.name ?? '';
-      fields.pack.value = pick?.pack ?? read?.pack ?? '';
+      if (!fields.name.readOnly) draft = { name: fields.name.value, pack: fields.pack.value };
+      fields.name.value = pick?.name ?? draft.name;
+      fields.pack.value = pick?.pack ?? draft.pack;
+      if ($('#name-tools')) $('#name-tools').hidden = !!pick;
       fields.name.readOnly = fields.pack.readOnly = !!pick;
       showUnit();
     };

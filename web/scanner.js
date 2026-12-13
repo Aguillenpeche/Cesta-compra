@@ -1,6 +1,7 @@
-import { readLabel } from './domain.js';
+import { readLabel, fold } from './domain.js';
 
 let engine,
+  checking = false,
   currentProgress = () => {},
   idleTimer;
 function reset() {
@@ -23,7 +24,10 @@ function start(onProgress) {
         gzip: false,
         logger: (m) => {
           if (m.status === 'recognizing text')
-            currentProgress('Leyendo la etiqueta…', Math.round(30 + 70 * m.progress));
+            currentProgress(
+              checking ? 'Comprobando el nombre…' : 'Leyendo la etiqueta…',
+              Math.round(checking ? 67 + 33 * m.progress : 25 + 42 * m.progress),
+            );
           else if (m.status === 'loading language traineddata')
             currentProgress('Cargando el lector en español…', 20);
         },
@@ -76,36 +80,74 @@ export function stopReading() {
   clearTimeout(idleTimer);
   reset();
 }
-export async function scan(photo, progress) {
+// Solo se combinan lecturas del mismo encuadre. Una segunda lectura no
+// debe borrar un nombre fiable ni resolver dos precios distintos al azar.
+export function mergeReadings(first, second) {
+  const unique = new Map();
+  for (const opt of [...first.choices, ...second.choices]) {
+    const key = fold(opt.name);
+    const prev = unique.get(key);
+    const best = prev && prev.score >= opt.score ? prev : opt;
+    unique.set(key, { ...best, score: best.score + (prev ? 5 : 0) });
+  }
+  const choices = [...unique.values()].sort((a, b) => b.score - a.score).slice(0, 5);
+  const promo = first.promo || second.promo;
+  const brand = first.brand || second.brand;
+  const mismatch = first.mismatch || second.mismatch;
+  // Si en una pasada solo se detectó €/kg, se da prioridad al precio del envase de la otra.
+  const readings = [first, second];
+  const packaged = readings.filter((r) => !r.perUnit);
+  const pack = packaged.find((r) => r.pack)?.pack;
+  const usePackage = !!pack || packaged.some((r) => r.prices.length);
+  const prices = [...new Set((usePackage ? packaged : readings).flatMap((r) => r.prices))];
+  const perUnit = !usePackage && readings.some((r) => r.perUnit);
+  return {
+    name: choices[0]?.name || '',
+    choices,
+    brand,
+    mismatch,
+    perUnit,
+    prices,
+    promo,
+    pack: pack || (perUnit ? first.pack || second.pack : ''),
+    price: prices.length === 1 && !promo && !mismatch ? prices[0] : null,
+    text: first.text.trim() === second.text.trim() ? first.text : first.text + '\n' + second.text,
+  };
+}
+
+export function needsReview(result) {
+  const [best, next] = result.choices;
+  return !best || best.confidence < 78 || best.score < 38 || (next && best.score - next.score <= 6);
+}
+
+export async function recognizeLabel(worker, photo, nameOnly = false, active = () => true) {
+  const read = async (image, mode) => {
+    await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '300' });
+    const { data } = await worker.recognize(image, {}, { text: true, tsv: true });
+    return { ...readLabel(data.text, data.tsv), text: data.text };
+  };
+  const first = await read(contrast(photo), nameOnly ? '6' : '11');
+  if (
+    !active() ||
+    !(needsReview(first) || (!nameOnly && (!first.prices.length || !first.pack || first.mismatch)))
+  )
+    return first;
+  // El contraste fuerte puede perder letras finas. El segundo intento usa la imagen sin filtro.
+  currentProgress('Comprobando el nombre…', 67);
+  checking = true;
+  const second = await read(photo, nameOnly ? '11' : '6');
+  return mergeReadings(first, second);
+}
+
+export async function scan(photo, progress, nameOnly = false) {
   progress('Preparando el lector…', 5);
+  checking = false;
   const active = start(progress);
   let timeout;
   try {
-    const read = async () => {
-      const worker = await active;
-      await worker.setParameters({ tessedit_pageseg_mode: '11', user_defined_dpi: '300' });
-      const image = contrast(photo);
-      const { data } = await worker.recognize(image);
-      let result = { ...readLabel(data.text), text: data.text };
-      if ((!result.prices.length || !result.name) && engine === active) {
-        progress('Comprobando los datos…', 70);
-        await worker.setParameters({ tessedit_pageseg_mode: '6' });
-        const other = (await worker.recognize(image)).data;
-        const alt = readLabel(other.text);
-        if (!result.name) result.name = alt.name;
-        if (!result.pack) result.pack = alt.pack;
-        if (!result.prices.length) {
-          result.prices = alt.prices;
-          result.price = alt.price;
-        }
-        result.promo ||= alt.promo;
-        if (result.promo) result.price = null;
-        if (other.text.trim() !== data.text.trim()) result.text += '\n' + other.text;
-      }
-      return result;
-    };
+    const read = active.then((worker) => recognizeLabel(worker, photo, nameOnly, () => engine === active));
     return await Promise.race([
-      read(),
+      read,
       new Promise((_, fail) => (timeout = setTimeout(() => fail(Error('Tiempo agotado')), 47000))),
     ]);
   } catch (err) {
