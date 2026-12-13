@@ -230,28 +230,7 @@ export function readLabel(text, tsv) {
     price: prices.length === 1 && !promo && !mismatch ? prices[0] : null,
   };
 }
-export const empty = () => ({ version: 1, items: [], shops: [], preferred: '', hideDemo: false });
-export function demoState() {
-  const shops = ['Mercadona', 'Carrefour', 'Lidl'];
-  const specs = [
-    ['Leche entera', '1 l', 2, 96, 109, 102],
-    ['Aceite de oliva virgen extra', '1 l', 1, 539, 575, 565],
-    ['Plátano de Canarias', '1 kg', 1, 199, 179, 192],
-    ['Huevos camperos', '12 ud', 1, 325, 299, 309],
-    ['Pan integral', '500 g', 1, 165, 155, 135],
-    ['Arroz redondo', '1 kg', 1, 145, 152, 139],
-  ];
-  const items = specs.map(([name, pack, qty, ...prices], n) => ({
-    id: 'm' + n,
-    name,
-    pack,
-    qty,
-    onList: true,
-    bought: false,
-    prices: prices.map((cents, j) => ({ cents, shop: shops[j], date: today(), id: 'p' + n + '-' + j })),
-  }));
-  return { ...empty(), items, shops };
-}
+export const empty = () => ({ version: 1, items: [], shops: [], preferred: '' });
 export function shoppingText(state) {
   const plan = listPlan(state);
   return [

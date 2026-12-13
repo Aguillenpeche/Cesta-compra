@@ -14,7 +14,6 @@
   --line: #e0e7e2;
   --paper: #fcfcf9;
   --mint: #e0f6e8;
-  --yellow: #fff1c8;
   --r: 20px;
   --pad: clamp(20px, 4.6vw, 74px);
   font:
@@ -383,10 +382,6 @@ main {
   line-height: 1.35;
   border-radius: 32px;
 }
-.pill.example {
-  background: var(--yellow);
-  color: #795014;
-}
 .section-title .link {
   color: var(--sub);
 }
@@ -580,7 +575,6 @@ main {
 .summary .round {
   margin-left: auto;
 }
-.demo-hint,
 .footnote,
 p.privacy {
   display: flex;
@@ -629,9 +623,7 @@ p.privacy {
   position: absolute;
   left: 14px;
   color: var(--sub);
-}
-.search input {
-  padding-left: 45px;
+  pointer-events: none;
 }
 .catalog .item {
   padding: 0 5px 0 10px;
@@ -670,6 +662,9 @@ p.privacy {
   margin: 9px auto 18px;
   max-width: 430px;
   color: var(--sub);
+}
+.blank p:last-child {
+  margin-bottom: 0;
 }
 /* Paneles de captura, edición y comparación. */
 body:has(dialog[open]) {
@@ -754,6 +749,15 @@ select {
   font-weight: 550;
   line-height: 1.35;
 }
+/* Espacio para la lupa de 21 px y separación antes del texto. */
+.search input[type='search'] {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-left: 48px;
+}
+.search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
 input[type='date'] {
   -webkit-appearance: none;
   display: block;
@@ -822,39 +826,6 @@ textarea {
   font-size: 0.9rem;
   border-radius: 11px;
   overflow-wrap: anywhere;
-}
-.labelbox {
-  border-radius: 17px;
-  background: #dff3e7;
-  padding: 24px;
-  margin: 8px 0 21px;
-}
-.labelbox > div {
-  background: white;
-  border-radius: 6px;
-  box-shadow: 0 3px 10px #0d472e17;
-  margin: auto;
-  max-width: 280px;
-  padding: 12px 16px;
-  transform: rotate(-3deg);
-}
-.labelbox strong {
-  font:
-    800 0.91rem/1.55 Manrope,
-    sans-serif;
-}
-.labelbox b {
-  font-size: 2.1rem;
-  letter-spacing: -0.04em;
-}
-.labelbox > div > div {
-  border-top: 2px solid currentColor;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.labelbox span {
-  font-size: 0.87rem;
 }
 #preview {
   border: 1px solid var(--line);
@@ -1338,9 +1309,6 @@ pre {
   .total {
     font-size: 1.36rem;
   }
-  .demo-hint {
-    text-align: center;
-  }
   .page-heading {
     margin-top: 6px;
     margin-bottom: 22px;
@@ -1573,9 +1541,6 @@ pre {
   .pair {
     display: flex;
     flex-direction: column;
-  }
-  .pill.example {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

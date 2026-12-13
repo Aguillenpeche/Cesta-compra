@@ -6,12 +6,21 @@ import {
   productKey,
   byUnit,
   readLabel,
-  demoState,
+  empty,
   recent,
   record,
   shoppingText,
 } from '../web/domain.js';
 
+test('La primera lista se abre vacía, sin tiendas ni precios', () => {
+  const state = empty(),
+    plan = listPlan(state);
+  assert.deepEqual(state.items, []);
+  assert.deepEqual(state.shops, []);
+  assert.equal(plan.count, 0);
+  assert.deepEqual(plan.groups, []);
+  assert.equal(plan.total, 0);
+});
 test('La coma y el punto dan céntimos exactos', () => {
   assert.equal(cents('1,09 €'), 109);
   assert.equal(cents('1.9'), 190);
@@ -38,8 +47,25 @@ test('La compra usa el menor precio vigente por tienda, no el mínimo histórico
   assert.equal(listPlan({ items: [item] }).total, 390);
 });
 test('El ahorro se calcula frente a la cesta completa en una sola tienda', () => {
-  const state = demoState(),
-    plan = listPlan(state);
+  const shops = ['Norte', 'Centro', 'Sur'];
+  const items = [
+    [96, 109, 102],
+    [539, 575, 565],
+    [199, 179, 192],
+    [325, 299, 309],
+    [165, 155, 135],
+    [145, 152, 139],
+  ].map((values, i) => ({
+    id: 'p' + i,
+    name: 'Producto ' + i,
+    pack: '',
+    qty: i === 0 ? 2 : 1,
+    onList: true,
+    bought: false,
+    prices: values.map((cents, j) => ({ cents, shop: shops[j], date: '2026-01-01' })),
+  }));
+  const state = { ...empty(), shops, items };
+  const plan = listPlan(state);
   assert.equal(plan.groups.length, 3);
   assert.equal(plan.total, 1483);
   assert.equal(plan.cheapestSingle.cost, 1544);

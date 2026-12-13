@@ -15,18 +15,16 @@ import {
   shoppingText,
   id,
   empty,
-  demoState,
 } from './domain.js';
 import { esc, icon, button, circle, info, blank, options, market, food } from './ui.js';
 import { initialRegion, selectName } from './recorte.js';
-import { picture, scan, stopReading, exampleLabel, needsReview } from './scanner.js';
+import { picture, scan, stopReading, needsReview } from './scanner.js';
 
 const $ = (sel) => document.querySelector(sel);
 const main = $('#app'),
   modal = $('#modal');
 document.querySelectorAll('[data-icon]').forEach((n) => (n.outerHTML = icon(n.dataset.icon)));
 const KEY = 'cesta-clara-1:' + new URL('./', location.href).pathname;
-const demo = demoState();
 let state = empty(),
   stored = true,
   tab = 'lista',
@@ -45,14 +43,14 @@ try {
 } catch {
   stored = false;
 }
-const lookup = (key, db = state) => db.items.find((x) => x.id === key);
+const lookup = (key) => state.items.find((x) => x.id === key);
 const asCount = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const productTitle = (item) => item.name + (item.pack ? ' · ' + item.pack : '');
 const unitText = (it, price) => {
   const u = byUnit(it, price);
   return u ? money(Math.round(u.cost)) + '/' + u.base : '';
 };
-const tag = (label, cls = '') => `<span class="pill ${cls}">${esc(label)}</span>`;
+const tag = (label) => `<span class="pill">${esc(label)}</span>`;
 const listBtn = (text = 'Añadir a mano') => button('manual', text, 'plus', 'button light');
 const scanBtn = () => button('scan', 'Escanear etiqueta', 'camera', 'button primary');
 const tools = () => `<div class="actions">${scanBtn()}${listBtn()}</div>`;
@@ -132,10 +130,8 @@ function render() {
       : '') + (tab === 'lista' ? home() : tab === 'precios' ? prices() : shops());
 }
 function home() {
-  const showDemo = !state.items.length && !state.hideDemo;
-  const db = showDemo ? demo : state;
-  const plan = listPlan(db);
-  const title = showDemo ? 'Lista de ejemplo' : 'Por supermercado';
+  const plan = listPlan(state);
+  const installation = `<div class="installrow">${button('installation', isInstalled() ? 'Uso sin conexión' : 'Instalar en el móvil', 'smartphone', 'link')}</div>`;
   const banner = `<section class="banner">
     <div><h1>Mi lista de la compra</h1>
     <p>Escanea etiquetas y compara los precios que guardes de cada supermercado.</p></div>
@@ -149,33 +145,31 @@ function home() {
         'Tu lista está vacía',
         state.items.length
           ? 'Recupera productos guardados en Precios o añade uno nuevo.'
-          : 'Puedes empezar con una etiqueta o apuntar un producto a mano.',
-        state.items.length
-          ? button('catalog', 'Ver mis precios', 'tags', 'button light')
-          : button('demo', 'Ver lista de ejemplo', 'eye', 'button light'),
-      )
+          : 'Los productos que añadas se agruparán por supermercado.',
+        state.items.length ? button('catalog', 'Ver mis precios', 'tags', 'button light') : '',
+      ) +
+      installation
     );
   const saving = plan.cheapestSingle?.cost - plan.total;
   const recap = `<div class="summary">
     <div class="sleft"><span class="total-label">${plan.missing ? 'Subtotal' : 'Total estimado'}</span><b class="total">${money(plan.total)}</b></div>
-    ${saving > 0 ? `<span class="saving">${icon('trending-down', 19)}<span><b>${showDemo ? 'Ahorrarías' : 'Ahorras'} ${money(saving)}</b> frente a comprarlo todo en ${esc(plan.cheapestSingle.shop)}</span></span>` : `<span class="muted">${plan.missing ? asCount(plan.missing, 'producto sin precio', 'productos sin precio') : plan.cheapestSingle && db.shops.length > 1 ? 'Mejor precio registrado por producto' : 'Según los precios que has guardado'}</span>`}
-    ${showDemo ? '' : circle('share', 'Compartir lista', 'share-2', '', 'round outline')}
+    ${saving > 0 ? `<span class="saving">${icon('trending-down', 19)}<span><b>Ahorras ${money(saving)}</b> frente a comprarlo todo en ${esc(plan.cheapestSingle.shop)}</span></span>` : `<span class="muted">${plan.missing ? asCount(plan.missing, 'producto sin precio', 'productos sin precio') : plan.cheapestSingle && state.shops.length > 1 ? 'Mejor precio registrado por producto' : 'Según los precios que has guardado'}</span>`}
+    ${circle('share', 'Compartir lista', 'share-2', '', 'round outline')}
   </div>`;
   return (
     banner +
     `<div class="section-title">
-    <div class="title-group"><h2>${title}</h2>${showDemo ? tag('Precios ficticios', 'example') : tag(asCount(plan.count, 'producto', 'productos'))}</div>
-    ${showDemo ? button('hide-demo', 'Ocultar', 'eye-off', 'link') : circle('list-menu', 'Opciones de la lista', 'ellipsis-vertical')}
+    <div class="title-group"><h2>Por supermercado</h2>${tag(asCount(plan.count, 'producto', 'productos'))}</div>
+    ${circle('list-menu', 'Opciones de la lista', 'ellipsis-vertical')}
   </div>
-  ${showDemo ? '' : recap}
-  <section class="stores grid-${Math.min(3, plan.groups.length)}">${plan.groups.map((g) => groupCard(g, db)).join('')}</section>
-  ${showDemo ? recap : `<div class="footnote"><span>${icon('check-check', 19)} ${plan.bought} de ${plan.count} en la cesta</span>${plan.bought ? button('remove-bought', 'Quitar comprados', '', 'link') : button('catalog', 'Ver todos los precios', '', 'link')}</div>`}
-  ${showDemo ? `<p class="demo-hint">Toca un producto para comparar. El ejemplo se oculta al añadir el primero de tu lista.</p>` : ''}
-  <div class="installrow">${button('installation', isInstalled() ? 'Uso sin conexión' : 'Instalar en el móvil', 'smartphone', 'link')}</div>`
+  ${recap}
+  <section class="stores grid-${Math.min(3, plan.groups.length)}">${plan.groups.map(groupCard).join('')}</section>
+  <div class="footnote"><span>${icon('check-check', 19)} ${plan.bought} de ${plan.count} en la cesta</span>${plan.bought ? button('remove-bought', 'Quitar comprados', '', 'link') : button('catalog', 'Ver todos los precios', '', 'link')}</div>` +
+    installation
   );
 }
-function groupCard(g, db) {
-  return `<article class="card storecard"><div class="storehead">${market(g.shop, db.shops.indexOf(g.shop))}<h3>${esc(g.shop || 'Sin precio')}</h3><b>${g.shop ? money(g.total) : '—'}</b></div>
+function groupCard(g) {
+  return `<article class="card storecard"><div class="storehead">${market(g.shop, state.shops.indexOf(g.shop))}<h3>${esc(g.shop || 'Sin precio')}</h3><b>${g.shop ? money(g.total) : '—'}</b></div>
   ${g.lines
     .map(({ it, price, alternatives }) => {
       const foot = [
@@ -251,14 +245,13 @@ function shops() {
   }`;
 }
 function detail(key) {
-  const item = lookup(key) || lookup(key, demo);
+  const item = lookup(key);
   if (!item) return;
-  const example = !!lookup(key, demo);
   const all = recent(item),
     first = all[0];
   const unit = byUnit(item, first);
   const more = unit
-    ? (example ? demo : state).items.filter(
+    ? state.items.filter(
         (other) =>
           other.id !== key &&
           fold(other.name) === fold(item.name) &&
@@ -269,12 +262,11 @@ function detail(key) {
   const priceLine = (p, old = false) => `<div class="price-row"><div class="grow">
     <strong>${esc(p.shop)}</strong><small>${displayDate(p.date)}${stale(p.date) ? ' · Hace más de 30 días' : ''}</small></div>
     ${!old && all.length > 1 && p.cents === first.cents ? tag('Mejor precio') : ''}<div class="right"><b>${money(p.cents)}</b><small>${unitText(item, p)}</small></div>
-    ${example ? '' : circle('edit-price', 'Editar precio de ' + p.shop, 'pencil', key, 'round').replace('data-do=', `data-price="${esc(p.id)}" data-do=`)}</div>`;
+    ${circle('edit-price', 'Editar precio de ' + p.shop, 'pencil', key, 'round').replace('data-do=', `data-price="${esc(p.id)}" data-do=`)}</div>`;
   sheet(
-    example ? 'Comparación de ejemplo' : 'Comparar precios',
+    'Comparar precios',
     `<div class="product-intro">${food(item.name)}<div class="grow"><h3>${esc(item.name)}</h3><small>${esc(item.pack || 'Sin formato')}</small></div>
     ${item.onList ? `<div class="stepper">${circle('less', 'Una unidad menos', 'minus', key)}<b>${item.qty}</b>${circle('more', 'Una unidad más', 'plus', key)}</div>` : ''}</div>
-    ${example ? info('Precios ficticios. El primer producto que guardes iniciará tu propia lista.') : ''}
     ${all.length ? all.map((p) => priceLine(p)).join('') : '<p>Aún no hay precios guardados.</p>'}
     ${all.length === 1 ? info('Añade el precio de otra tienda para comparar.') : ''}
     ${
@@ -288,7 +280,7 @@ function detail(key) {
         : ''
     }
     ${previous.length ? `<details><summary>Precios anteriores (${previous.length})</summary>${previous.map((p) => priceLine(p, true)).join('')}</details>` : ''}
-    ${example ? button('close', 'Volver al ejemplo', '', 'button primary full') : `<div class="actions block">${button('scan', 'Escanear precio', 'camera', 'button primary', key)}${button('manual', 'Anotar precio', 'plus', 'button light', key)}</div><div class="actionstrip">${button('on-list', item.onList ? 'Quitar de la lista' : 'Añadir a la lista', item.onList ? 'minus' : 'plus', 'link', key)}${button('rename', 'Editar producto', 'pencil', 'link', key)}</div>`}`,
+    <div class="actions block">${button('scan', 'Escanear precio', 'camera', 'button primary', key)}${button('manual', 'Anotar precio', 'plus', 'button light', key)}</div><div class="actionstrip">${button('on-list', item.onList ? 'Quitar de la lista' : 'Añadir a la lista', item.onList ? 'minus' : 'plus', 'link', key)}${button('rename', 'Editar producto', 'pencil', 'link', key)}</div>`,
   );
 }
 
@@ -298,14 +290,12 @@ function scanDialog(key) {
   sheet(
     'Escanear etiqueta',
     `<p class="lead">${item ? 'Añade otro precio para ' + esc(productTitle(item)) + '. ' : ''}Encuadra una sola etiqueta de frente. Acércate hasta que se vean bien el nombre, el formato y el precio.</p>
-  <div class="labelbox"><div><strong>ARROZ REDONDO 500 G</strong><div><b>1,29 €</b><span>2,58 €/kg</span></div></div></div>
   <div class="stack">${button('camera', 'Hacer una foto', 'camera', 'button primary')}${button('gallery', 'Elegir foto de la galería', 'image', 'button light')}
-  ${!item ? button('sample', 'Probar con la etiqueta de ejemplo', 'scan-text', 'link centered') : ''}
   ${button('manual', 'Anotar a mano', 'pencil', 'link centered', key)}</div>
   <p class="privacy">${icon('lock-keyhole', 17)} La foto se lee en este dispositivo y la app no la guarda.</p>`,
   );
 }
-async function readPhoto(file, sample = false) {
+async function readPhoto(file) {
   const token = ++job;
   reading = true;
   const key = nextId;
@@ -322,27 +312,22 @@ async function readPhoto(file, sample = false) {
   }
   let source;
   try {
-    source = sample ? exampleLabel() : await picture(file);
+    source = await picture(file);
     if (token !== job) return;
     photo = source;
     $('#preview').append(photo);
     const data = await scan(photo, progress);
     if (token !== job) return;
     reading = false;
-    editForm(key, '', data, sample);
+    editForm(key, '', data);
   } catch (error) {
     if (token !== job) return;
     reading = false;
-    editForm(
-      key,
-      '',
-      {
-        error: source
-          ? 'No se ha podido leer la etiqueta. Comprueba la conexión o anota los datos a mano.'
-          : error.message,
-      },
-      sample,
-    );
+    editForm(key, '', {
+      error: source
+        ? 'No se ha podido leer la etiqueta. Comprueba la conexión o anota los datos a mano.'
+        : error.message,
+    });
   }
 }
 // Ajustar el nombre nunca modifica el precio, el formato ni la tienda.
@@ -408,10 +393,10 @@ function nameEditor(field, read) {
   refresh();
 }
 
-function editForm(key = '', priceId = '', read = null, sample = false) {
+function editForm(key = '', priceId = '', read = null) {
   const item = lookup(key),
     price = item?.prices.find((p) => p.id === priceId);
-  editor = { key, priceId, sample };
+  editor = { key, priceId };
   const known = item ? [] : state.items;
   const inputPrice =
     price?.cents ??
@@ -452,20 +437,12 @@ function editForm(key = '', priceId = '', read = null, sample = false) {
   const allowPending = !read && !item;
   const selectedShop = price?.shop || state.preferred;
   sheet(
-    sample
-      ? 'Revisar etiqueta de ejemplo'
-      : price
-        ? 'Editar precio'
-        : read
-          ? 'Revisar etiqueta'
-          : item
-            ? 'Anotar otro precio'
-            : 'Añadir producto',
+    price ? 'Editar precio' : read ? 'Revisar etiqueta' : item ? 'Anotar otro precio' : 'Añadir producto',
     `
     ${photo ? '<div id="preview"></div>' : ''}${review}
     <form id="offer">
     ${known.length ? `<label>Producto guardado<select id="choose"><option value="">Nuevo o detectado en la etiqueta</option>${known.map((it) => `<option value="${esc(it.id)}">${esc(productTitle(it))}</option>`).join('')}</select></label>` : ''}
-    <label>Producto<input autocomplete="off" type="text" name="name" maxlength="90" value="${esc(item?.name || read?.name || '')}" placeholder="Ej. Leche entera" required ${item ? 'readonly' : ''}></label>
+    <label>Producto<input autocomplete="off" type="text" name="name" maxlength="90" value="${esc(item?.name || read?.name || '')}" placeholder="Nombre del producto" required ${item ? 'readonly' : ''}></label>
     ${
       photo && !item
         ? `<div id="name-tools">
@@ -478,11 +455,11 @@ function editForm(key = '', priceId = '', read = null, sample = false) {
     </div>`
         : ''
     }
-    <div class="pair"><label>Formato<input name="pack" autocomplete="off" value="${esc(item?.pack ?? read?.pack ?? '')}" maxlength="30" placeholder="Ej. 1 l o 500 g" ${item ? 'readonly' : ''}></label>
+    <div class="pair"><label>Formato<input name="pack" autocomplete="off" value="${esc(item?.pack ?? read?.pack ?? '')}" maxlength="30" placeholder="Cantidad y unidad" ${item ? 'readonly' : ''}></label>
     <label>Precio del envase (€)<input name="price" type="text" inputmode="decimal" maxlength="10" value="${esc(valPrice)}" placeholder="0,00" ${allowPending ? '' : 'required'}></label></div>
     ${read?.prices?.length > 1 || read?.promo ? `<div class="choices">${read.prices.map((p) => button('select-price', money(p), '', 'button choice', p)).join('')}</div>` : ''}
     <p class="fieldhint" id="cost-unit"></p>
-    <label>Supermercado<input name="shop" type="text" autocomplete="off" maxlength="55" list="stores" value="${esc(selectedShop)}" placeholder="Ej. Supermercado Centro" ${allowPending ? '' : 'required'}></label>
+    <label>Supermercado<input name="shop" type="text" autocomplete="off" maxlength="55" list="stores" value="${esc(selectedShop)}" placeholder="Nombre de la tienda" ${allowPending ? '' : 'required'}></label>
     <datalist id="stores">${options(state.shops)}</datalist>
     ${
       state.shops.length
@@ -532,7 +509,7 @@ function editForm(key = '', priceId = '', read = null, sample = false) {
     const fail = (msg) => (form.querySelector('.error').textContent = msg);
     if (!fold(name)) return fail('Escribe el nombre del producto.');
     if ((!value && !allowPending) || (value && !cents(value)))
-      return fail('Introduce un precio válido, por ejemplo 1,29.');
+      return fail('Introduce un precio válido con dos decimales como máximo.');
     if (value && !fold(store)) return fail('Indica en qué supermercado has visto ese precio.');
     if (!date || date > today()) return fail('Revisa la fecha del precio.');
     if (!price && !fields.add.checked && !value)
@@ -632,7 +609,7 @@ function help() {
     <article>${icon('tags')}<div><h3>Compara el mismo producto</h3><p>Toca el producto y registra otro precio en una tienda distinta. Conserva la marca y el formato. Si cambian las cantidades, usa el mismo nombre con otro formato para comparar por kilo, litro o unidad.</p></div></article>
     <article>${icon('shopping-basket')}<div><h3>Compra por tienda</h3><p>La lista usa el precio más reciente que hayas anotado en cada tienda. Separamos los envases distintos. El ahorro compara el total repartido con la tienda más barata que tenga precios para toda la lista.</p></div></article>
     <article>${icon('clock')}<div><h3>Actualiza los precios</h3><p>Los supermercados no envían sus precios a la app. Indicamos cuándo se anotó cada importe. Revisa las promociones, los productos al peso y los precios de hace más de 30 días.</p></div></article>
-    </div>${button('sample', 'Probar el lector con un ejemplo', 'scan-text', 'button primary full')}`,
+    </div>`,
   );
 }
 function settings() {
@@ -706,7 +683,6 @@ function validate(raw) {
     items,
     shops,
     preferred: shops.includes(raw.preferred) ? raw.preferred : '',
-    hideDemo: !!raw.hideDemo,
   };
 }
 function backup() {
@@ -814,15 +790,10 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.do,
     key = btn.dataset.id || '',
-    item = lookup(key) || lookup(key, demo);
+    item = lookup(key);
   switch (act) {
     case 'close':
       close();
-      break;
-    case 'demo':
-    case 'hide-demo':
-      state.hideDemo = act === 'hide-demo';
-      save();
       break;
     case 'help':
       help();
@@ -854,10 +825,6 @@ document.addEventListener('click', (e) => {
     case 'gallery':
       $('#' + act).click();
       break;
-    case 'sample':
-      nextId = '';
-      readPhoto(null, true);
-      break;
     case 'abort':
     case 'manual':
       cancelRead();
@@ -873,7 +840,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'tick':
       item.bought = !item.bought;
-      lookup(key) ? save() : render();
+      save();
       break;
     case 'detail':
       detail(key);
@@ -881,7 +848,7 @@ document.addEventListener('click', (e) => {
     case 'less':
     case 'more':
       item.qty = Math.max(1, Math.min(999, item.qty + (act === 'less' ? -1 : 1)));
-      lookup(key) ? save() : render();
+      save();
       detail(key);
       break;
     case 'on-list':
@@ -915,7 +882,6 @@ document.addEventListener('click', (e) => {
         'Eliminar',
         () => {
           state.items = state.items.filter((it) => it !== item);
-          if (!state.items.length) state.hideDemo = true;
         },
       );
       break;

@@ -158,21 +158,3 @@ export async function scan(photo, progress, nameOnly = false) {
     if (engine === active) idleTimer = setTimeout(reset, 1000 * 90);
   }
 }
-// La etiqueta de muestra recorre el mismo proceso de lectura que una foto.
-export function exampleLabel() {
-  const c = document.createElement('canvas');
-  c.width = 1050;
-  c.height = 460;
-  const p = c.getContext('2d');
-  p.fillStyle = 'white';
-  p.fillRect(0, 0, 1050, 460);
-  p.fillStyle = '#121714';
-  p.font = 'bold 54px Arial, sans-serif';
-  p.fillText('ARROZ REDONDO 500 G', 48, 85);
-  p.fillRect(48, 120, 950, 5);
-  p.font = 'bold 158px Arial, sans-serif';
-  p.fillText('1,29 €', 47, 300);
-  p.font = '40px Arial, sans-serif';
-  p.fillText('2,58 €/kg', 55, 400);
-  return c;
-}

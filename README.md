@@ -2,11 +2,11 @@
 
 [**Abrir la aplicación en el móvil**](https://aguillenpeche.github.io/Cesta-compra/)
 
-Aplicación web progresiva (PWA) en español para organizar la compra por supermercado y comparar los precios de las etiquetas. Funciona con euros. La primera pantalla muestra datos ficticios que se ocultan al guardar el primer producto.
+Aplicación web progresiva (PWA) en español para organizar la compra por supermercado y comparar los precios de las etiquetas. Funciona con euros. La lista empieza vacía y muestra los productos que guardas en tu dispositivo.
 
-## Probar la app
+## Cómo usar la app
 
-1. Pulsa **Escanear etiqueta**. Puedes usar la cámara, la galería o la etiqueta de ejemplo.
+1. Pulsa **Escanear etiqueta** para usar la cámara o la galería. También puedes pulsar **Añadir a mano**.
 2. Encuadra una sola etiqueta de frente. Comprueba el nombre, la marca, el formato y el importe del envase antes de guardar. Escribe el nombre de la tienda y, si conviene, la sucursal.
 3. En **Mi lista**, toca el producto y elige **Escanear precio** o **Anotar precio** para registrar otra tienda. La app actualiza la lista y los subtotales.
 4. Ajusta la cantidad con los controles de la ficha. Marca los productos que ya llevas en la cesta. Al quitar comprados, los precios siguen en el catálogo.
@@ -18,12 +18,6 @@ La app usa el tamaño y la posición de las palabras para identificar el product
 - En **Otras lecturas** puedes elegir entre los nombres detectados cuando hay varias opciones.
 - Pulsa **Señalar el nombre** para volver a leer una zona de la misma foto. Ajusta las esquinas del recuadro y pulsa **Leer selección**. Se conservan el precio, el formato y la tienda. También puedes escribir el nombre en la ficha.
 - Si ya guardaste ese producto, selecciónalo en **Producto guardado** para añadir otro precio sin crear un artículo nuevo. Para corregir un nombre guardado, abre la ficha y pulsa **Editar producto**.
-
-Para probar el escáner, abre una de estas etiquetas simuladas en otra pantalla.
-
-- [Leche desnatada](tests/leche-desnatada.png) debe mostrar «Leche desnatada» y dejar la marca como opción.
-- [Atún claro en aceite de oliva](tests/atun.png) pone el nombre en dos líneas y el peso escurrido debajo del precio.
-- [Pan integral](tests/etiqueta.png) indica 750 g y 2,25 € por paquete. Los 3,00 €/kg son el precio por unidad de medida.
 
 ## Instalar y preparar sin cobertura
 
