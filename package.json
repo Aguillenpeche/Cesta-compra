@@ -1,0 +1,19 @@
+{
+  "name": "cesta-clara",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lista de la compra y comparador local de precios de supermercado",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/prepare.mjs",
+    "pages": "node scripts/prepare.mjs --pages",
+    "pretest": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "tesseract.js": "7.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
+    "@fontsource-variable/manrope": "5.3.2",
+    "lucide-static": "0.468.0"
+  }
+}

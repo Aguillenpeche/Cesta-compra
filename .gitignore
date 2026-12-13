@@ -1,7 +1,7 @@
 node_modules/
 dist/
-docs/
 .sites-runtime/
 *.traineddata
+!docs/lector/spa.traineddata
 *.log
 .DS_Store
