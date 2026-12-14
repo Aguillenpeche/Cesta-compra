@@ -1,14 +1,44 @@
-import { configurarGestos } from './gestos.js';
-
-configurarGestos(document);
 let installation = null;
 const sw = 'serviceWorker' in navigator && window.isSecureContext;
-const canRun = sw
-  ? navigator.serviceWorker
-      .register('./sw.js', { scope: './', updateViaCache: 'none' })
-      .then(() => navigator.serviceWorker.ready)
-      .catch(() => null)
-  : Promise.resolve(null);
+async function connect() {
+  const service = navigator.serviceWorker;
+  let controlled = !!service.controller;
+  let pending = false;
+  let active = false;
+  const markActive = () => { active = true; };
+  for (const type of ['pointerdown', 'keydown', 'input']) {
+    window.addEventListener(type, markActive, true);
+  }
+  // No interrumpir una foto, un formulario o una búsqueda al cambiar de versión.
+  function applyUpdate() {
+    if (!pending || active || document.hidden) return;
+    if (document.querySelector('dialog[open]') || document.querySelector('#query')?.value) return;
+    pending = false;
+    window.location.reload();
+  }
+  service.addEventListener('controllerchange', () => {
+    if (!service.controller) return;
+    pending = controlled; // La primera instalación no necesita recargar.
+    controlled = true;
+    applyUpdate();
+  });
+  const registration = await service.register('./sw.js', { scope: './', updateViaCache: 'none' });
+  // Una app de la pantalla de inicio puede reanudarse sin navegar.
+  const check = () => {
+    if (!document.hidden && navigator.onLine && !registration.installing) {
+      registration.update().catch(() => {});
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    active = false;
+    if (pending) applyUpdate();
+    else check();
+  });
+  window.addEventListener('online', check);
+  return service.ready;
+}
+const canRun = sw ? connect().catch(() => null) : Promise.resolve(null);
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   installation = event;

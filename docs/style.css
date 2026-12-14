@@ -744,7 +744,7 @@ select {
   border-radius: 12px;
   background: #fff;
   padding: 11px 13px;
-  font-size: 1rem;
+  font-size: max(16px, 1rem);
   font-weight: 550;
   line-height: 1.35;
 }
@@ -1595,17 +1595,24 @@ pre {
 
 /* El gesto de pinza y la pulsación larga no alteran la lectura.
    El recorte de imágenes mantiene su regla específica de arrastre. */
-:where(html, body, body *) {
+html,
+body,
+body * {
   touch-action: pan-x pan-y;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
 }
-input,
-textarea,
+img,
+svg,
+a {
+  -webkit-user-drag: none;
+}
+input:not([readonly]):enabled,
+textarea:not([readonly]):enabled,
 [contenteditable='true'],
 [contenteditable='true'] * {
-  -webkit-user-select: text;
-  user-select: text;
-  -webkit-touch-callout: default;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
 }

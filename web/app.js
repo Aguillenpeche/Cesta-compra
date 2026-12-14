@@ -619,7 +619,7 @@ function settings() {
     <div class="stack">${button('installation', 'Instalación y uso sin conexión', 'smartphone', 'button primary')}${button('download', 'Descargar una copia', 'download', 'button light')}${button('upload', 'Restaurar una copia', 'upload', 'button light')}
     ${button('help', 'Cómo funciona', 'circle-help', 'button light')}</div>
     <p class="privacy">${icon('shield-check', 19)} La lectura es local. Las fotos no se envían a ningún servicio de reconocimiento.</p>
-    <p class="muted">Cesta Clara · Versión 0.1 · <a target="_blank" rel="noopener" href="./licencias.txt">Licencias</a></p>`,
+    <p class="muted">Cesta Clara · Versión 0.2 · <a target="_blank" rel="noopener" href="./licencias.txt">Licencias</a></p>`,
   );
 }
 function validate(raw) {
@@ -721,6 +721,21 @@ async function share() {
     'Compartir lista',
     `<textarea id="sharetext" readonly rows="10">${esc(text)}</textarea>${button('copy', 'Copiar lista', 'copy', 'button primary full')}<p role="status" id="shareinfo"></p>`,
   );
+}
+async function copyList() {
+  const field = $('#sharetext');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    if (!field.isConnected) return;
+    close();
+    notify('Lista copiada');
+  } catch {
+    if (!field.isConnected) return;
+    // Solo habilitar la copia manual si se ha pedido y el navegador la necesita.
+    field.readOnly = false;
+    field.select();
+    $('#shareinfo').textContent = 'Pulsa Copiar para llevarte el texto de la lista.';
+  }
 }
 function takeOff(it) {
   it.onList = false;
@@ -932,16 +947,7 @@ document.addEventListener('click', (e) => {
       share();
       break;
     case 'copy':
-      $('#sharetext').select();
-      navigator.clipboard
-        ?.writeText($('#sharetext').value)
-        .then(() => {
-          close();
-          notify('Lista copiada');
-        })
-        .catch(() => {
-          $('#shareinfo').textContent = 'Selecciona el texto y pulsa Copiar.';
-        });
+      copyList();
       break;
   }
 });

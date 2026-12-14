@@ -13,6 +13,8 @@ test('En iPhone la cabecera es opaca y respeta el espacio de la barra de estado'
   assert.equal(meta.length, 1);
   assert.match(meta[0], /content="default"/);
   assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /minimum-scale=1, maximum-scale=1, user-scalable=no/);
+  assert.match(html, /src="\.\/gestos\.js"[\s\S]*src="\.\/app\.js"/);
   const header = [...css.matchAll(/(?:^|\n)\s*\.site\s*\{([^}]*)\}/g)].map((m) => m[1]).join(' ');
   assert.match(header, /background-color:\s*var\(--paper\)/);
   assert.match(header, /position:\s*fixed/);
@@ -44,11 +46,17 @@ test(
     const events = {},
       storage = new Map();
     let online = true,
-      requests = 0;
+      requests = 0,
+      activated = false;
+    const previous = 'cesta-clara:' + root + ':app-anterior';
+    const unrelated = 'otra-app';
+    storage.set(previous, new Map());
+    storage.set(unrelated, new Map());
     const env = {
       URL,
       self: {
         registration: { scope: root },
+        skipWaiting: async () => { activated = true; },
         clients: { claim: async () => {} },
         addEventListener: (name, f) => (events[name] = f),
       },
@@ -69,8 +77,10 @@ test(
         if (!online) throw Error('Sin red');
         const url = typeof input === 'string' ? input : input.url;
         if (!url.startsWith(root)) throw Error('Solicitud externa');
-        if (url === root + 'index.html') return Response.redirect(root, 308);
-        const file = new URL(url.slice(root.length) || 'index.html', base);
+        const path = url.split('?')[0].slice(root.length);
+        if (path === 'index.html') return Response.redirect(root, 308);
+        if (!path.startsWith('lector/')) assert.match(url, /\?v=[0-9a-f]{16}$/);
+        const file = new URL(path || 'index.html', base);
         return new Response(readFileSync(file));
       },
     };
@@ -85,8 +95,16 @@ test(
       await send('message', { data, ports: [{ postMessage: (r) => (response = r) }] });
       return response;
     }
+    online = false;
+    await assert.rejects(send('install'), /Sin red/);
+    assert.equal(activated, false);
+    assert.ok(storage.has(previous));
+    online = true;
     await send('install');
+    assert.equal(activated, true);
     await send('activate');
+    assert.ok(!storage.has(previous));
+    assert.ok(storage.has(unrelated));
     assert.equal((await message('status')).app, true);
     assert.equal((await message('status')).ocr, false);
     assert.equal((await message('prepare')).ocr, true);
@@ -128,8 +146,12 @@ test('El gesto de pinza no amplía la página y el desplazamiento con un dedo si
     assert.equal(permitido(tipo, 1), true);
     assert.equal(permitido(tipo, 2, false), true);
   }
-  for (const tipo of ['gesturestart', 'gesturechange'])
+  for (const tipo of ['gesturestart', 'gesturechange', 'gestureend'])
     assert.equal(permitido(tipo), false);
+  const pinch = new Event('touchmove', { cancelable: true });
+  pinch.touches = [{}];
+  pinch.scale = 1.4;
+  assert.equal(eventos.dispatchEvent(pinch), false);
   for (const tipo of [
     'touchend', 'touchcancel', 'click', 'pointermove', 'wheel', 'keydown',
   ]) assert.equal(permitido(tipo), true);
@@ -152,4 +174,30 @@ test('El texto de lectura no se selecciona y los campos de escritura se pueden e
   }
   assert.equal(sePuedeSeleccionar('INPUT'), true);
   assert.equal(sePuedeSeleccionar('TEXTAREA', true), true);
+});
+
+test('La pulsación larga y la selección tardía respetan los campos editables', () => {
+  const ventana = new EventTarget();
+  const doc = ventana.document = new EventTarget();
+  const nodo = { nodeType: 3, parentElement: ventana };
+  let borrados = 0;
+  doc.getSelection = () => ({
+    anchorNode: nodo, isCollapsed: false, removeAllRanges: () => borrados++,
+  });
+  configurarGestos(ventana);
+  for (const [tagName, readOnly, disabled, editable] of [
+    ['H1', false, false, false],
+    ['INPUT', false, false, true],
+    ['INPUT', true, false, false],
+    ['TEXTAREA', false, true, false],
+    ['TEXTAREA', false, false, true],
+  ]) {
+    Object.assign(ventana, { tagName, readOnly, disabled });
+    for (const tipo of ['contextmenu', 'selectstart']) {
+      assert.equal(ventana.dispatchEvent(new Event(tipo, { cancelable: true })), editable);
+    }
+    borrados = 0;
+    doc.dispatchEvent(new Event('selectionchange'));
+    assert.equal(borrados, editable ? 0 : 1);
+  }
 });

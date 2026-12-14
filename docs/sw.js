@@ -1,7 +1,8 @@
 // Las firmas de contenido se insertan durante la compilación.
 const root = self.registration.scope;
 const prefix = 'cesta-clara:' + root + ':';
-const shell = prefix + 'app-8a5ac7e463158d6a';
+const version = 'e369a1a68746a55e';
+const shell = prefix + 'app-' + version;
 const reader = prefix + 'lector-21486ad03b92d200';
 const addr = (file) => new URL(file, root).href;
 const mainFiles = [
@@ -35,8 +36,10 @@ const ocrFiles = [
 async function fetchFile(url, cache) {
   // En algunos alojamientos /index.html redirige al directorio de la aplicación.
   // El navegador necesita una respuesta directa para arrancar sin conexión.
-  const source = url === addr('index.html') ? root : url;
-  const res = await fetch(source, { cache: 'no-cache' });
+  const source = new URL(url === addr('index.html') ? root : url);
+  // Distinguir las versiones en la red, manteniendo las rutas locales sin cambios.
+  if (mainFiles.includes(url)) source.searchParams.set('v', version);
+  const res = await fetch(source.href, { cache: 'reload' });
   if (
     !res.ok ||
     res.redirected ||
@@ -51,6 +54,8 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(shell);
       await Promise.all(mainFiles.map((url) => fetchFile(url, cache)));
+      // Solo sustituir la versión anterior cuando esté completa la nueva.
+      await self.skipWaiting();
     })(),
   );
 });
