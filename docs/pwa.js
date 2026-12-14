@@ -1,3 +1,6 @@
+import { configurarGestos } from './gestos.js';
+
+configurarGestos(document);
 let installation = null;
 const sw = 'serviceWorker' in navigator && window.isSecureContext;
 const canRun = sw

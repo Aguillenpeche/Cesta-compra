@@ -13,6 +13,7 @@ const mainFiles = [
   'domain.js',
   'scanner.js',
   'pwa.js',
+  'gestos.js',
   'style.css',
   'app.webmanifest',
   'manrope.woff2',

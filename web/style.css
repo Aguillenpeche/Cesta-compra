@@ -58,7 +58,6 @@ summary,
 label,
 input[type='checkbox'],
 select {
-  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 button,
@@ -1592,4 +1591,21 @@ pre {
       max-height: min(94dvh, calc(100dvh - var(--header-inset) - 8px));
     }
   }
+}
+
+/* El gesto de pinza y la pulsación larga no alteran la lectura.
+   El recorte de imágenes mantiene su regla específica de arrastre. */
+:where(html, body, body *) {
+  touch-action: pan-x pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+[contenteditable='true'] * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }

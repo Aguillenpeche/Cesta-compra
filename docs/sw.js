@@ -1,7 +1,7 @@
 // Las firmas de contenido se insertan durante la compilación.
 const root = self.registration.scope;
 const prefix = 'cesta-clara:' + root + ':';
-const shell = prefix + 'app-b82153b84ef24a35';
+const shell = prefix + 'app-8a5ac7e463158d6a';
 const reader = prefix + 'lector-21486ad03b92d200';
 const addr = (file) => new URL(file, root).href;
 const mainFiles = [
@@ -13,6 +13,7 @@ const mainFiles = [
   'domain.js',
   'scanner.js',
   'pwa.js',
+  'gestos.js',
   'style.css',
   'app.webmanifest',
   'manrope.woff2',
